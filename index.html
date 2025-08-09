@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Poornata Dash & Trivia</title>
+
+  <!-- Fonts & basic meta -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- canvas-confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root{
+      --dark: #0D0D0D;
+      --cream: #FAEAB9;
+      --accent: #F57F58; /* Poornata orange */
+      --muted: #BDB6A7;
+      --card-bg: #FFFFFF;
+      --glass: rgba(255,255,255,0.03);
+      --radius: 16px;
+      font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{ height:100%; margin:0; background: linear-gradient(180deg,var(--cream) 0%, #fffef2 100%); color:var(--dark); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;}
+    .app{
+      max-width:420px;
+      margin:12px auto;
+      background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,235,185,0.9));
+      border-radius:20px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+      padding:16px;
+      min-height:calc(100vh - 40px);
+      box-sizing:border-box;
+    }
+    header{display:flex;align-items:center;justify-content:space-between}
+    .brand {display:flex;align-items:center;gap:12px}
+    .logo {
+      width:44px;height:44px;border-radius:10px;background:linear-gradient(45deg,var(--accent),#ffb08b);
+      display:flex;align-items:center;justify-content:center;color:white;font-weight:700;
+      box-shadow:0 6px 16px rgba(245,127,88,0.18);
+    }
+    h1{font-size:18px;margin:0}
+    p.small{margin:0;color:var(--muted);font-size:12px}
+
+    .game-area{margin-top:16px}
+    .controls{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .btn{background:var(--accent);color:white;padding:10px 14px;border-radius:12px;border:0;font-weight:600;box-shadow:0 6px 12px rgba(245,127,88,0.18)}
+    .btn.ghost{background:transparent;color:var(--accent);border:1px solid rgba(245,127,88,0.18)}
+    .info{display:flex;gap:10px;align-items:center}
+
+    /* Tile grid */
+    .grid{display:grid;gap:12px;justify-items:center;align-items:center;margin:14px 0}
+    .tile{
+      width:78px;height:78px;border-radius:14px;background:var(--card-bg);display:flex;align-items:center;justify-content:center;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08); font-size:20px; color:var(--accent); font-weight:700; user-select:none;
+    }
+    .tile.active{transform:scale(1.06); box-shadow: 0 14px 28px rgba(245,127,88,0.16); background:linear-gradient(180deg, #fff, #fff7f3);}
+    .tile.locked{opacity:0.6}
+
+    .status{display:flex;gap:12px;align-items:center;margin-top:8px}
+    .stat{background:rgba(255,255,255,0.85);padding:8px 10px;border-radius:10px; font-weight:600}
+
+    footer{margin-top:14px;display:flex;justify-content:space-between;align-items:center}
+
+    /* modal */
+    .modal-back{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:40}
+    .modal{background:white;padding:18px;border-radius:14px;max-width:92%;box-shadow:0 12px 36px rgba(0,0,0,0.3)}
+    .modal h3{margin-top:0}
+    .trivia-card{padding:12px;background:linear-gradient(180deg,#fff,#fffef8);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+
+    /* responsive */
+    @media (max-width:420px){
+      .tile{width:64px;height:64px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div class="brand">
+        <div class="logo">P</div>
+        <div>
+          <h1>Poornata Dash & Trivia</h1>
+          <p class="small">Fast rounds • Trivia • Beat the bot</p>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div id="userBadge" style="font-weight:600;color:var(--accent)">Guest</div>
+        <div class="small" id="bestBadge">Best: --</div>
+      </div>
+    </header>
+
+    <section class="game-area">
+      <div class="controls">
+        <div class="info">
+          <div class="stat" id="levelStat">Level 1</div>
+          <div class="stat" id="timerStat">Time: 0.00s</div>
+          <div class="stat" id="aiStat">AI: --</div>
+        </div>
+        <div>
+          <button class="btn" id="startBtn">Start</button>
+          <button class="btn ghost" id="resetBtn">Reset</button>
+        </div>
+      </div>
+
+      <div id="gridWrap" style="display:flex;justify-content:center">
+        <div class="grid" id="grid"></div>
+      </div>
+
+      <div class="status">
+        <div style="flex:1">
+          <div style="font-size:13px;color:var(--muted)">Rounds played</div>
+          <div style="font-weight:700" id="playsCount">0</div>
+        </div>
+        <div style="flex:1;text-align:right">
+          <div style="font-size:13px;color:var(--muted)">Streak</div>
+          <div style="font-weight:700" id="streak">0</div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div style="font-size:12px;color:var(--muted)">Tap the tiles in the same order. Faster wins!</div>
+      <div>
+        <button class="btn ghost" id="soundToggle">🔊 On</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modals (name / trivia / result) -->
+  <div id="modals"></div>
+
+<script>
+/* -------------------------
+  Config & Theme
+   - Replace SOUND_* with CDN mp3 URLs if you have them.
+------------------------- */
+const CONFIG = {
+  ACCENT: '#F57F58',
+  GRID_START: 3,            // starting tiles per row (creates GRID_START^2)
+  LEVELS_INCREMENT: 1,      // levels add more tiles
+  ROUND_TIME_LIMIT: 90,     // max seconds (not strictly enforced)
+  AI_BASE_SPEED: 1.0,       // lower = slower AI (seconds per tile)
+  AI_INCREASE_AFTER_PLAYS: 4, // after this many plays, AI gets +1% speed each extra play
+  SOUND_WIN_URL: '', // optional CDN mp3
+  SOUND_LOSE_URL: '', // optional CDN mp3
+  TRIVIA_API: '/api/trivia' // proxy endpoint (see Azure Function example below)
+};
+
+/* -------------------------
+  Utilities: localStorage keys
+------------------------- */
+const STORAGE = {
+  NAME: 'pdash_name',
+  PLAYS: 'pdash_plays',
+  BEST_PREFIX: 'pdash_best_' // + name
+};
+
+/* -------------------------
+  Game state
+------------------------- */
+let state = {
+  name: null,
+  plays: 0,
+  level: 1,
+  levelTiles: 3,
+  sequence: [],
+  playerSequence: [],
+  gridSize: 3,
+  playing: false,
+  startTime: null,
+  aiTime: null,
+  bestTime: null,
+  streak: 0,
+  soundOn: true
+};
+
+/* -------------------------
+  DOM references
+------------------------- */
+const el = {
+  grid: document.getElementById('grid'),
+  startBtn: document.getElementById('startBtn'),
+  resetBtn: document.getElementById('resetBtn'),
+  levelStat: document.getElementById('levelStat'),
+  timerStat: document.getElementById('timerStat'),
+  aiStat: document.getElementById('aiStat'),
+  playsCount: document.getElementById('playsCount'),
+  streak: document.getElementById('streak'),
+  userBadge: document.getElementById('userBadge'),
+  bestBadge: document.getElementById('bestBadge'),
+  modals: document.getElementById('modals'),
+  soundToggle: document.getElementById('soundToggle')
+};
+
+/* -------------------------
+  Audio (WebAudio fallback)
+------------------------- */
+let audioCtx = null;
+function initAudio(){
+  if(!audioCtx){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+}
+function playTone(freq=880, duration=0.18, type='sine'){
+  if(!state.soundOn) return;
+  initAudio();
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  o.connect(g); g.connect(audioCtx.destination);
+  g.gain.value = 0.0001;
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+  setTimeout(()=>{ try{ o.stop(); }catch(e){} }, duration*1000 + 50);
+}
+
+/* Optionally use CDN audio if provided (will fallback to WebAudio) */
+const sound = {
+  playWin: async ()=>{
+    if(!state.soundOn) return;
+    if(CONFIG.SOUND_WIN_URL){
+      new Audio(CONFIG.SOUND_WIN_URL).play().catch(()=>playTone(880,0.22,'triangle'));
+    } else {
+      playTone(880,0.22,'triangle');
+      setTimeout(()=>playTone(1320,0.12,'sine'), 120);
+    }
+  },
+  playLose: ()=>{
+    if(!state.soundOn) return;
+    if(CONFIG.SOUND_LOSE_URL){
+      new Audio(CONFIG.SOUND_LOSE_URL).play().catch(()=>playTone(200,0.3,'sawtooth'));
+    } else {
+      playTone(200,0.35,'sawtooth');
+      setTimeout(()=>playTone(160,0.15,'sawtooth'), 200);
+    }
+  },
+  playClick: ()=> playTone(420,0.06,'sine')
+};
+
+/* -------------------------
+  Helpers (UI, storage)
+------------------------- */
+function saveName(name){
+  localStorage.setItem(STORAGE.NAME, name);
+  state.name = name;
+  updateUserBadge();
+  loadBest();
+}
+function loadName(){
+  const n = localStorage.getItem(STORAGE.NAME);
+  if(n){ state.name = n; updateUserBadge(); loadBest(); }
+}
+function updateUserBadge(){
+  el.userBadge.textContent = state.name ? state.name : 'Guest';
+}
+function savePlays(){
+  localStorage.setItem(STORAGE.PLAYS, String(state.plays));
+}
+function loadPlays(){
+  const p = parseInt(localStorage.getItem(STORAGE.PLAYS) || '0',10);
+  state.plays = isNaN(p)?0:p;
+  el.playsCount.textContent = state.plays;
+}
+function loadBest(){
+  if(!state.name) { el.bestBadge.textContent = 'Best: --'; return; }
+  const k = STORAGE.BEST_PREFIX + state.name;
+  const v = localStorage.getItem(k);
+  state.bestTime = v ? parseFloat(v) : null;
+  el.bestBadge.textContent = state.bestTime ? `Best: ${state.bestTime.toFixed(2)}s` : 'Best: --';
+}
+function setBestIfBetter(t){
+  if(!state.name) return;
+  const k = STORAGE.BEST_PREFIX + state.name;
+  if(!state.bestTime || t < state.bestTime){
+    state.bestTime = t;
+    localStorage.setItem(k, String(t));
+    el.bestBadge.textContent = `Best: ${t.toFixed(2)}s`;
+  }
+}
+function incPlays(){
+  state.plays++;
+  el.playsCount.textContent = state.plays;
+  savePlays();
+}
+
+/* -------------------------
+  Grid & gameplay
+------------------------- */
+function makeGrid(size){
+  state.gridSize = size;
+  el.grid.innerHTML = '';
+  // Make square grid: n x n where n = ceil(sqrt(size))
+  const n = Math.ceil(Math.sqrt(size));
+  el.grid.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+  el.grid.style.width = `${Math.min(360, n*100)}px`;
+  for(let i=0;i<size;i++){
+    const t = document.createElement('div');
+    t.className = 'tile';
+    t.dataset.idx = i;
+    t.textContent = i+1;
+    t.addEventListener('click', onTileClick);
+    el.grid.appendChild(t);
+  }
+}
+
+function setLevel(l){
+  state.level = l;
+  const tiles = CONFIG.GRID_START*CONFIG.GRID_START + (l-1)*CONFIG.LEVELS_INCREMENT;
+  state.levelTiles = tiles;
+  makeGrid(tiles);
+  el.levelStat.textContent = `Level ${l}`;
+}
+
+/* Sequence generation: random sequence from 0..(levelTiles-1) */
+function genSequence(len){
+  const seq = [];
+  for(let i=0;i<len;i++){
+    seq.push(Math.floor(Math.random()*state.levelTiles));
+  }
+  return seq;
+}
+
+/* Display sequence to user */
+async function playbackSequence(seq){
+  disableGrid();
+  for(const idx of seq){
+    const tile = el.grid.querySelector(`.tile[data-idx="${idx}"]`);
+    if(!tile) continue;
+    tile.classList.add('active');
+    playFlash(tile);
+    await sleep(450);
+    tile.classList.remove('active');
+    await sleep(120);
+  }
+  enableGrid();
+}
+
+/* small animation + sound on highlight */
+function playFlash(tile){
+  sound.playClick();
+  tile.classList.add('active');
+  setTimeout(()=> tile.classList.remove('active'), 350);
+}
+
+/* tile click handler (player input) */
+function onTileClick(e){
+  if(!state.playing) return;
+  const idx = parseInt(e.currentTarget.dataset.idx,10);
+  state.playerSequence.push(idx);
+  playFlash(e.currentTarget);
+  // check immediate correctness
+  const pos = state.playerSequence.length - 1;
+  if(state.playerSequence[pos] !== state.sequence[pos]){
+    // wrong - immediate loss
+    state.playing = false;
+    disableGrid();
+    state.streak = 0;
+    el.streak.textContent = state.streak;
+    sound.playLose();
+    showResult(false, null);
+    incPlays();
+    increaseAIDifficultyIfNeeded();
+    return;
+  }
+  // correct so far
+  if(state.playerSequence.length === state.sequence.length){
+    // completed run
+    state.playing = false;
+    disableGrid();
+    const end = performance.now();
+    const duration = (end - state.startTime)/1000;
+    sound.playWin();
+    state.streak++;
+    el.streak.textContent = state.streak;
+    setBestIfBetter(duration);
+    // compute AI time to compare
+    state.aiTime = computeAITime(state.sequence.length);
+    const aiWin = state.aiTime < duration;
+    showResult(!aiWin, duration, state.aiTime);
+    incPlays();
+    increaseAIDifficultyIfNeeded();
+  }
+}
+
+/* disable/enable grid interactions */
+function disableGrid(){ el.grid.querySelectorAll('.tile').forEach(t=> t.classList.add('locked')); el.grid.style.pointerEvents='none'; }
+function enableGrid(){ el.grid.querySelectorAll('.tile').forEach(t=> t.classList.remove('locked')); el.grid.style.pointerEvents='auto'; }
+
+/* start a new round */
+async function startRound(){
+  if(!state.name){
+    askNameModal();
+    return;
+  }
+  setLevel(state.level);
+  state.sequence = genSequence(state.levelTiles);
+  state.playerSequence = [];
+  state.playing = false;
+  el.timerStat.textContent = `Time: 0.00s`;
+  // Show sequence playback then allow user
+  await playbackSequence(state.sequence);
+  // start timer
+  state.startTime = performance.now();
+  state.playing = true;
+  // for safety, set a timeout if user takes too long (optional)
+}
+
+/* compute AI time (seconds) based on base speed and difficulty */
+function computeAITime(tilesCount){
+  // AI speed per tile in seconds
+  let base = CONFIG.AI_BASE_SPEED;
+  // increase AI speed by small percent after many plays
+  const extraPlays = Math.max(0, state.plays - CONFIG.AI_INCREASE_AFTER_PLAYS);
+  const increasePct = extraPlays * 0.01; // 1% per extra play
+  const effective = base * (1 - Math.min(0.4, increasePct)); // cap 40% faster
+  // AI reaction is (tiles * effective) plus a small random jitter
+  const jitter = (Math.random()*0.9 - 0.2) * effective;
+  const t = Math.max(0.3, tilesCount * effective + jitter);
+  el.aiStat.textContent = `AI: ${t.toFixed(2)}s`;
+  return t;
+}
+
+/* show result modal and trivia */
+function showResult(playerWon, time=null, aiTime=null){
+  const title = playerWon ? `You win! 🎉` : `AI wins 🤖`;
+  const content = document.createElement('div');
+  content.innerHTML = `
+    <h3 style="margin:0">${title}</h3>
+    <div style="margin-top:8px">
+      ${ time !== null ? `<div> Your time: <strong>${time.toFixed(2)}s</strong></div>` : '' }
+      ${ aiTime !== null ? `<div> AI time: <strong>${aiTime.toFixed(2)}s</strong></div>` : '' }
+    </div>
+    <div style="margin-top:10px">
+      <button id="triviaBtn" class="btn">Show Trivia</button>
+      <button id="retryBtn" class="btn ghost" style="margin-left:8px">Retry</button>
+    </div>
+  `;
+  if(!playerWon){
+    const quirky = getQuirkyMessage();
+    const qdiv = document.createElement('div'); qdiv.style.marginTop='10px'; qdiv.style.color='#7f7f7f';
+    qdiv.textContent = quirky;
+    content.appendChild(qdiv);
+  }
+  showModal(content, {closeOnBg:true});
+  document.getElementById('retryBtn').addEventListener('click', ()=>{ closeModal(); resetForNextRound(); });
+  document.getElementById('triviaBtn').addEventListener('click', async ()=>{
+    await showTriviaCard();
+  });
+  // confetti on player win
+  if(playerWon){
+    fireConfettiWithName(state.name || 'Player');
+  }
+}
+
+/* quirky message on losing to AI */
+function getQuirkyMessage(){
+  const msgs = [
+    "Even AI needs coffee ☕ — try again?",
+    "AI had a lucky blink — your turn!",
+    "Bots got good at tile tapping. Humans are still cooler.",
+    "It’s okay. This makes the rematch sweeter."
+  ];
+  return msgs[Math.floor(Math.random()*msgs.length)];
+}
+
+/* confetti */
+function fireConfettiWithName(name){
+  // Full-screen confetti with a text overlay
+  confetti({
+    particleCount: 180,
+    spread: 70,
+    origin: { y: 0.2 }
+  });
+  // small name overlay using temporary element
+  const o = document.createElement('div');
+  o.style.position='fixed';o.style.left=0;o.style.right=0;o.style.top='40%';o.style.textAlign='center';
+  o.style.fontSize='28px';o.style.fontWeight='700';o.style.color=CONFIG.ACCENT; o.style.zIndex=9999;
+  o.textContent = `🎉 ${name} — Well played!`;
+  document.body.appendChild(o);
+  setTimeout(()=> o.remove(), 3200);
+}
+
+/* modal helpers */
+function showModal(contentEl, {closeOnBg=false} = {}){
+  const back = document.createElement('div');
+  back.className='modal-back';
+  const modal = document.createElement('div');
+  modal.className='modal';
+  modal.appendChild(contentEl);
+  back.appendChild(modal);
+  el.modals.appendChild(back);
+  function close(){
+    back.remove();
+  }
+  if(closeOnBg){
+    back.addEventListener('click', (ev)=>{ if(ev.target === back) close(); });
+  }
+  // return close function for external use
+  back._close = close;
+}
+function closeModal(){
+  el.modals.innerHTML = '';
+}
+
+/* ask name modal */
+function askNameModal(){
+  const content = document.createElement('div');
+  content.innerHTML = `
+    <h3>Welcome!</h3>
+    <p style="margin-top:6px">Tell us your name so we can save your best time.</p>
+    <div style="margin-top:8px">
+      <input id="nameInput" placeholder="Your name" style="width:100%;padding:10px;border-radius:10px;border:1px solid #eee;font-size:16px" />
+    </div>
+    <div style="margin-top:10px">
+      <button id="saveNameBtn" class="btn">Save & Start</button>
+      <button id="continueGuest" class="btn ghost" style="margin-left:8px">Play as Guest</button>
+    </div>
+  `;
+  showModal(content, {closeOnBg:false});
+  document.getElementById('saveNameBtn').addEventListener('click', ()=>{
+    const v = document.getElementById('nameInput').value.trim();
+    if(v.length>0){ saveName(v); closeModal(); startRound(); } else { alert('Please enter a name'); }
+  });
+  document.getElementById('continueGuest').addEventListener('click', ()=>{
+    saveName('Guest');
+    closeModal();
+    startRound();
+  });
+}
+
+/* show trivia card (fetch either from proxy or fallback) */
+async function showTriviaCard(){
+  // show loading modal
+  const content = document.createElement('div');
+  content.innerHTML = `<h3>Trivia</h3><div style="margin-top:8px">Loading...</div>`;
+  showModal(content, {closeOnBg:true});
+  try{
+    const t = await fetchTrivia();
+    content.innerHTML = `<h3>Trivia</h3><div class="trivia-card" style="margin-top:8px">${t}</div>
+      <div style="margin-top:12px"><button id="closeTrivia" class="btn">Close</button></div>`;
+    document.getElementById('closeTrivia').addEventListener('click', closeModal);
+  }catch(e){
+    content.innerHTML = `<h3>Trivia</h3><div style="margin-top:8px;color:#999">Could not fetch live trivia. Here's a fun fact:</div>
+      <div class="trivia-card" style="margin-top:8px">${getFallbackTrivia()}</div>
+      <div style="margin-top:12px"><button id="closeTrivia" class="btn">Close</button></div>`;
+    document.getElementById('closeTrivia').addEventListener('click', closeModal);
+  }
+}
+
+/* fetch trivia via proxy endpoint */
+async function fetchTrivia(){
+  // call the proxy endpoint which should return JSON {fact: '...'}
+  const url = CONFIG.TRIVIA_API;
+  const res = await fetch(url, {cache:'no-cache'});
+  if(!res.ok) throw new Error('trivia fetch failed');
+  const data = await res.json();
+  if(data && data.fact) return data.fact;
+  throw new Error('invalid trivia response');
+}
+
+/* fallback trivia list */
+function getFallbackTrivia(){
+  const list = [
+    "Aditya Birla Group operates in 36 countries with more than 120,000 employees.",
+    "The group was founded by Seth Shiv Narayan Birla in 1857, but modern structures took shape under Aditya Birla in the 20th century.",
+    "ABG has core sectors including metals, cement, viscose staple fiber, branded apparel, carbon black, chemicals, fertilizers and financial services.",
+    "The group is known for combining business with social responsibility through several community programs."
+  ];
+  return list[Math.floor(Math.random()*list.length)];
+}
+
+/* small helpers */
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function resetForNextRound(){
+  // move to next level occasionally or keep same
+  state.level = Math.min(12, state.level + 0); // keep level same by default; you can bump to increase difficulty
+  setLevel(state.level);
+}
+
+/* increases AI difficulty slightly after many plays */
+function increaseAIDifficultyIfNeeded(){
+  // nothing to do here because computeAITime uses state.plays to compute AI speed
+  // But we persist plays and update UI
+  el.playsCount.textContent = state.plays;
+}
+
+/* tick timer UI while playing (simple loop) */
+let timerLoop = null;
+function startTimerLoop(){
+  if(timerLoop) clearInterval(timerLoop);
+  timerLoop = setInterval(()=>{
+    if(state.playing && state.startTime){
+      const t = (performance.now() - state.startTime)/1000;
+      el.timerStat.textContent = `Time: ${t.toFixed(2)}s`;
+    }
+  }, 80);
+}
+
+/* initialize */
+function init(){
+  loadName();
+  loadPlays();
+  setLevel(1);
+  el.startBtn.addEventListener('click', ()=>{
+    if(state.playing) { alert('Round in progress'); return; }
+    startRound();
+    startTimerLoop();
+  });
+  el.resetBtn.addEventListener('click', ()=>{
+    state.level = 1; state.streak = 0; el.streak.textContent = '0';
+    setLevel(1);
+    closeModal();
+  });
+  el.soundToggle.addEventListener('click', ()=>{
+    state.soundOn = !state.soundOn;
+    el.soundToggle.textContent = state.soundOn ? '🔊 On' : '🔈 Off';
+  });
+  // quick touch-friendly hints
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) disableGrid(); else {} });
+  // load example audio prefetch (if CDN provided)
+  if(CONFIG.SOUND_WIN_URL) new Audio(CONFIG.SOUND_WIN_URL);
+  if(CONFIG.SOUND_LOSE_URL) new Audio(CONFIG.SOUND_LOSE_URL);
+  updateUserBadge();
+  el.streak.textContent = state.streak;
+}
+init();
+
+/* -------------------------
+  END game script
+------------------------- */
+</script>
+
+<!--
+  -------------------------
+  Azure Function example (Node.js) for Trivia Proxy
+  Deploy this as an HTTP-triggered Azure Function named "trivia-proxy".
+  Purpose: fetch adityabirla.com or a curated endpoint, parse facts, return small JSON { fact: "..." }.
+  Note: scraping target websites must respect robots.txt and legal rules. Prefer using any available official API or curated dataset.
+  -------------------------
+  Example (index.js):
+
+  const axios = require('axios');
+  const cheerio = require('cheerio');
+
+  module.exports = async function (context, req) {
+    try {
+      // Example: fetch the 'About' page and extract a sentence
+      const resp = await axios.get('https://www.adityabirla.com/');
+      const $ = cheerio.load(resp.data);
+      // This selector is illustrative — adapt to actual site structure or use curated content
+      const fact = $('meta[property="og:description"]').attr('content') || $('p').first().text();
+      // Trim and respond
+      const trimmed = (fact || 'Aditya Birla Group is a diverse conglomerate operating globally.').trim();
+      context.res = {
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+        body: { fact: trimmed }
+      };
+    } catch (err) {
+      context.res = {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+        body: { fact: 'Aditya Birla Group is a diversified conglomerate with operations across many sectors.' }
+      };
+    }
+  };
+
+  package.json dependencies:
+  {
+    "dependencies": {
+      "axios": "^1.4.0",
+      "cheerio": "^1.0.0-rc.12"
+    }
+  }
+
+  Deploy notes:
+  - Create Function App in Azure, Node runtime.
+  - Add CORS rule to allow your GitHub Pages domain (e.g., https://<username>.github.io).
+  - Use scheduled update or caching if you plan to scrape frequently to avoid rate-limits.
+  - The function returns JSON { fact: "..." }. The client fetches CONFIG.TRIVIA_API (set to function URL).
+  -------------------------
+-->
+</body>
+</html>
